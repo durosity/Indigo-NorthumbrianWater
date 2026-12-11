@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Actions>
-	<Action id="refreshNow">
+	<Action id="refreshNow" deviceFilter="self.nwlAccount">
 		<Name>Refresh now</Name>
 		<CallbackMethod>actionRefreshNow</CallbackMethod>
 	</Action>
-	<Action id="checkSmartNow">
+	<Action id="checkSmartNow" deviceFilter="self.nwlAccount">
 		<Name>Check smart meter data now</Name>
 		<CallbackMethod>actionCheckSmartNow</CallbackMethod>
 	</Action>
 	<Action id="sep1"/>
-	<Action id="markNotificationRead">
+	<Action id="markNotificationRead" deviceFilter="self.nwlAccount">
 		<Name>Mark notification as read</Name>
 		<CallbackMethod>actionMarkRead</CallbackMethod>
 		<ConfigUI>
@@ -19,11 +19,11 @@
 			</Field>
 		</ConfigUI>
 	</Action>
-	<Action id="markAllNotificationsRead">
+	<Action id="markAllNotificationsRead" deviceFilter="self.nwlAccount">
 		<Name>Mark all notifications as read</Name>
 		<CallbackMethod>actionMarkAllRead</CallbackMethod>
 	</Action>
-	<Action id="markAllNotificationsUnread">
+	<Action id="markAllNotificationsUnread" deviceFilter="self.nwlAccount">
 		<Name>Mark all notifications as unread</Name>
 		<CallbackMethod>actionMarkAllUnread</CallbackMethod>
 	</Action>

@@ -6,13 +6,17 @@ An [Indigo](https://www.indigodomo.com) plugin for Northumbrian Water (nwl.co.uk
 
 ## Devices
 
-**NWL Account & Billing**: account balance (with "in credit" / "owed" text), last bill date, amount and period, next bill due, last payment, next Direct Debit instalment, paperless and metered status, number of occupiers, and up to three years of bills and payments as JSON.
+**NWL Account**: holds the nwl.co.uk login for one account, so you can add one per account you want to monitor. Shows the balance (with "in credit" / "owed" text), last bill date, amount and period, next bill due, last payment, next Direct Debit instalment, paperless and metered status, number of occupiers, and up to three years of bills and payments as JSON.
 
-**NWL Smart Meter**: starts as a placeholder until your smart meter's data reaches NWL, then shows your usage. While waiting it checks the last few days for data and sets `smartDataAvailable` true (firing a trigger) when hourly readings appear or the meter's smart status becomes `COMM`. Once live it shows the latest complete day's litres and cost, yesterday, the last 7 days, the latest hour, a count of estimated hours, and daily totals and the last 48 hours as JSON. It also shows the meter serial, install date, NWL's last recorded reading, whether NWL has asked for a reading, and leak or high-usage alerts.
+It also carries the account's notifications: the notices the website shows in its Notifications tab (missing phone number or occupier count, yearly profile check, Priority Services re-verification, meter reading requests, price-promise messages, Direct Debit eligibility, smart meter leak/high-usage alerts) plus, optionally, supply problems near the property. Each has a read/unread flag kept by the plugin, with an unread count, the latest unread notice and the full list as JSON. Notices disappear automatically when NWL stops reporting them.
 
-**NWL Notifications**: the notices the website shows in its Notifications tab (missing phone number or occupier count, yearly profile check, Priority Services re-verification, meter reading requests, price-promise messages, Direct Debit eligibility, smart meter leak/high-usage alerts) plus, optionally, supply problems near your postcode. Each has a read/unread flag kept by the plugin. Notifications disappear automatically when NWL stops reporting them.
+If one login has several accounts, use **Find Accounts on This Login** in the device settings to pick which one the device follows.
+
+**NWL Smart Meter**: linked to an NWL Account device. It starts as a placeholder until your smart meter's data reaches NWL, then shows your usage. While waiting it checks the last few days for data and sets `smartDataAvailable` true (firing a trigger) when hourly readings appear or the meter's smart status becomes `COMM`. Once live it shows the latest complete day's litres and cost, yesterday, the last 7 days, the latest hour, a count of estimated hours, and daily totals and the last 48 hours as JSON. It also shows the meter serial, install date, NWL's last recorded reading, whether NWL has asked for a reading, and leak or high-usage alerts.
 
 ## Triggers
+
+Each trigger can be limited to one account or fire for any account.
 
 - Smart meter data has become available
 - New bill issued
@@ -23,15 +27,15 @@ An [Indigo](https://www.indigodomo.com) plugin for Northumbrian Water (nwl.co.uk
 
 ## Actions
 
-Refresh now, Check smart meter data now, Mark notification as read, Mark all notifications as read, Mark all notifications as unread. The same options are in the plugin menu, plus **List Notifications in Event Log**.
+Per account: Refresh now, Check smart meter data now, Mark notification as read, Mark all notifications as read, Mark all notifications as unread. The plugin menu has Refresh Now, Check Smart Meter Data Now and Mark All Notifications as Read for every account, plus **List Notifications in Event Log**.
 
 ## Setup
 
-1. Install the plugin and open **Plugins > Northumbrian Water > Configure**.
-2. Enter the email and password you use on nwl.co.uk.
-3. Create one device of each type you want (New Device > Northumbrian Water).
+1. Install the plugin.
+2. Create an **NWL Account** device and enter the email and password you use on nwl.co.uk. Repeat for any other accounts.
+3. Optionally create an **NWL Smart Meter** device and choose its account device.
 
-The account is checked every 12 hours by default and smart meter data once a day.
+Each account is checked every 12 hours by default (set per device) and smart meter data every 12 hours.
 
 ## Notes
 
@@ -46,6 +50,10 @@ The account is checked every 12 hours by default and smart meter data once a day
 The smart meter session handling, token rotation and hourly data parsing are based on the findings of Gary Woodhouse's [ha-northumbrian-water](https://github.com/Garywoo/ha-northumbrian-water) Home Assistant integration (MIT licence), which worked out how the NWL portal's usage endpoints behave.
 
 ## Changelog
+
+**1.00.3**: Fixed "UI dynamic list function returned illegal ID string" in the account, trigger and notification menus.
+
+**1.00.2**: Login details moved into the NWL Account device, so several accounts can be monitored; notifications merged into the account device; smart meter device linked to an account; triggers can be limited to one account. Fixes devices not starting because they had no settings dialog.
 
 **1.00.1**: Smart meter usage from NWL's hourly data (daily, 7-day and latest-hour states with cost), corrected portal session handling and smart token rotation, configurable data window.
 

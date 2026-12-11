@@ -1,15 +1,13 @@
-## Northumbrian Water 1.00.1
+## Northumbrian Water 1.00.3
 
-First public release. Brings your Northumbrian Water (nwl.co.uk) online account into Indigo.
+**Multiple accounts**: login details now live in each **NWL Account** device instead of the plugin configuration, so you can monitor more than one account. If a login has several accounts, **Find Accounts on This Login** lets you choose which one a device follows.
 
-**Account & Billing**: balance (in credit or owed), last bill and its period, next bill due, last payment, next Direct Debit instalment, and up to three years of bills and payments.
+**Notifications moved**: the account's notifications (unread count, latest notice, full list and the mark-as-read actions) are now on the NWL Account device. The separate notifications device has been removed.
 
-**Smart Meter**: waits until NWL starts receiving your smart meter's readings, then fires a trigger and shows daily, 7-day and hourly usage with NWL's own cost figures. Also shows NWL's last recorded reading and leak or high-usage alerts.
+**Smart meter**: the NWL Smart Meter device is linked to an account device and has its own check interval and data window.
 
-**Notifications**: the notices from the website's Notifications tab plus supply problems near your postcode, each with a read/unread flag and actions to mark them read.
+**Triggers**: each trigger can be limited to one account or fire for any account.
 
-**Triggers**: smart data available, new bill, new payment, new notification, leak or high usage alert, login failed.
+**Fixes**: devices now start properly (1.00.1 device types had no settings dialog), and the account, trigger and notification menus no longer log "illegal ID string" errors.
 
-Unofficial: uses the same API as the nwl.co.uk account pages, so it may stop working if NWL changes its website. Smart meter handling is based on the findings of [ha-northumbrian-water](https://github.com/Garywoo/ha-northumbrian-water) by Gary Woodhouse.
-
-`nwl_probe.py` in the plugin's `Server Plugin` folder is a Terminal script that checks sign-in and prints only the structure of each response.
+**Upgrading from 1.00.1**: delete your existing NWL devices, install this version, create an NWL Account device with your nwl.co.uk login, then optionally an NWL Smart Meter device linked to it.

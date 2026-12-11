@@ -2,20 +2,56 @@
 <Events>
 	<Event id="smartDataAvailable">
 		<Name>Smart meter data has become available</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 	<Event id="newBill">
 		<Name>New bill issued</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 	<Event id="newPayment">
 		<Name>New payment recorded</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 	<Event id="newNotification">
 		<Name>New notification received</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 	<Event id="usageAlert">
 		<Name>Leak or high usage alert raised</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 	<Event id="loginFailed">
 		<Name>Login to NWL account failed</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu" defaultValue="any">
+				<Label>Account:</Label>
+				<List class="self" method="accountDeviceMenuAny" dynamicReload="true"/>
+			</Field>
+		</ConfigUI>
 	</Event>
 </Events>

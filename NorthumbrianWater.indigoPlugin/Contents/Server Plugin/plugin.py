@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Northumbrian Water - Indigo plugin
-Account & billing, smart meter (with "data available" placeholder) and notifications
-from a nwl.co.uk online account.
+Account, billing and notifications per nwl.co.uk login, plus smart meter usage.
+Each NWL Account device holds its own login, so several accounts can be monitored.
 
 MIT License - https://github.com/durosity/Indigo-NorthumbrianWater
 """
@@ -20,9 +20,8 @@ from nwl_client import NWLClient, NWLAuthError, NWLError, fld, parse_date, local
 TX_TYPES = {1: "Bill", 2: "Payment", 4: "Cancelled bill"}
 
 NOISY_STATES = {
-    "nwlAccount": ["transactionsJson", "lastUpdated", "status"],
+    "nwlAccount": ["transactionsJson", "notificationsJson", "lastUpdated", "status"],
     "nwlSmartMeter": ["dailyUsageJson", "hourlyUsageJson", "lastSmartCheck", "lastUpdated"],
-    "nwlNotifications": ["notificationsJson", "lastUpdated"],
 }
 
 
@@ -63,57 +62,34 @@ class Plugin(indigo.PluginBase):
     def __init__(self, pluginId, pluginDisplayName, pluginVersion, pluginPrefs, **kwargs):
         super().__init__(pluginId, pluginDisplayName, pluginVersion, pluginPrefs, **kwargs)
         self.debug = bool(pluginPrefs.get("showDebugInfo", False))
-        self.client = None
         self.lock = threading.Lock()
+        self.clients = {}          # account device id -> NWLClient
+        self.next_poll = {}        # account device id -> epoch
+        self.next_smart = {}       # smart meter device id -> epoch
+        self.last_error = {}       # account device id -> last error text
+        self.login_failed_fired = set()
         self.triggers = {}
-        self.next_poll = time.time() + 10
-        self.next_smart = 0
-        self.force_smart = False
-        self.last_error = None
-        self.login_failed_fired = False
+        self.account_cache = {}    # device id (config dialog) -> [(accountId, label)]
         try:
             self.notif_state = json.loads(pluginPrefs.get("notificationState", "{}") or "{}")
         except ValueError:
             self.notif_state = {}
+        if self.notif_state and not all(isinstance(v, dict) and all(isinstance(i, dict) for i in v.values())
+                                        for v in self.notif_state.values()):
+            self.notif_state = {}   # 1.00.x single-account format: start afresh
 
     # ---------------------------------------------------------------- lifecycle
     def startup(self):
         self.logger.info("Northumbrian Water plugin started")
-        self._make_client()
 
     def shutdown(self):
         self._save_notif_state()
-        if self.client:
-            self.client.logout()
-
-    def _make_client(self):
-        email = (self.pluginPrefs.get("email") or "").strip()
-        password = self.pluginPrefs.get("password") or ""
-        if email and password:
-            self.client = NWLClient(email, password, self.logger)
-        else:
-            self.client = None
-            self.logger.warning("Enter your nwl.co.uk email and password in Plugins > Northumbrian Water > Configure")
+        for client in self.clients.values():
+            client.logout()
 
     def closedPrefsConfigUi(self, valuesDict, userCancelled):
-        if userCancelled:
-            return
-        self.debug = bool(valuesDict.get("showDebugInfo", False))
-        self._make_client()
-        self.last_error = None
-        self.login_failed_fired = False
-        self.next_poll = time.time() + 2
-        self.next_smart = 0
-
-    def validatePrefsConfigUi(self, valuesDict):
-        errors = indigo.Dict()
-        if not (valuesDict.get("email") or "").strip():
-            errors["email"] = "Enter your nwl.co.uk email address"
-        if not valuesDict.get("password"):
-            errors["password"] = "Enter your nwl.co.uk password"
-        if len(errors):
-            return False, valuesDict, errors
-        return True, valuesDict
+        if not userCancelled:
+            self.debug = bool(valuesDict.get("showDebugInfo", False))
 
     def deviceStartComm(self, dev):
         dev.stateListOrDisplayStateIdChanged()
@@ -122,9 +98,58 @@ class Plugin(indigo.PluginBase):
         if noisy and props.get("sqlLoggerIgnoreStates", "") != noisy:
             props["sqlLoggerIgnoreStates"] = noisy
             dev.replaceSharedPropsOnServer(props)
-        if dev.deviceTypeId == "nwlNotifications":
-            self._update_notification_devices()
-        self.next_poll = min(self.next_poll, time.time() + 5)
+
+        if dev.deviceTypeId == "nwlAccount":
+            props = dev.pluginProps
+            email = (props.get("email") or "").strip()
+            password = props.get("password") or ""
+            if email and password:
+                self.clients[dev.id] = NWLClient(email, password, self.logger)
+                self.next_poll[dev.id] = time.time() + 3
+                dev.updateStateOnServer("status", "Starting")
+            else:
+                self.clients.pop(dev.id, None)
+                dev.updateStateOnServer("status", "Enter login details")
+                self.logger.warning("%s: enter the nwl.co.uk email and password in the device settings" % dev.name)
+            self._update_notification_states(dev)
+        elif dev.deviceTypeId == "nwlSmartMeter":
+            self.next_smart[dev.id] = 0
+            acct_id = self._smart_account_id(dev)
+            if acct_id:
+                self.next_poll[acct_id] = min(self.next_poll.get(acct_id, 0) or time.time() + 5, time.time() + 5)
+            else:
+                dev.updateStateOnServer("displayState", "Choose an account")
+
+    def deviceStopComm(self, dev):
+        if dev.deviceTypeId == "nwlAccount":
+            client = self.clients.pop(dev.id, None)
+            if client:
+                client.logout()
+            self.next_poll.pop(dev.id, None)
+        else:
+            self.next_smart.pop(dev.id, None)
+
+    def deviceDeleted(self, dev):
+        super().deviceDeleted(dev)
+        if dev.deviceTypeId == "nwlAccount" and str(dev.id) in self.notif_state:
+            del self.notif_state[str(dev.id)]
+            self._save_notif_state()
+
+    def validateDeviceConfigUi(self, valuesDict, typeId, devId):
+        errors = indigo.Dict()
+        if typeId == "nwlAccount":
+            if not (valuesDict.get("email") or "").strip():
+                errors["email"] = "Enter the nwl.co.uk email address"
+            if not valuesDict.get("password"):
+                errors["password"] = "Enter the nwl.co.uk password"
+            label = dict(self.account_cache.get(devId, [])).get(valuesDict.get("accountId", ""), "")
+            valuesDict["address"] = label
+        elif typeId == "nwlSmartMeter":
+            if not valuesDict.get("accountDevice"):
+                errors["accountDevice"] = "Choose the NWL account device this meter belongs to"
+        if len(errors):
+            return False, valuesDict, errors
+        return True, valuesDict
 
     def triggerStartProcessing(self, trigger):
         self.triggers[trigger.id] = trigger
@@ -132,88 +157,139 @@ class Plugin(indigo.PluginBase):
     def triggerStopProcessing(self, trigger):
         self.triggers.pop(trigger.id, None)
 
-    def _fire(self, event_id):
+    def _fire(self, event_id, acct_dev_id):
         for trigger in list(self.triggers.values()):
-            if trigger.pluginTypeId == event_id:
+            if trigger.pluginTypeId != event_id:
+                continue
+            wanted = trigger.pluginProps.get("accountDevice", "any")
+            if wanted in ("", "any") or wanted == str(acct_dev_id):
                 indigo.trigger.execute(trigger)
 
     def runConcurrentThread(self):
         try:
             while True:
-                if time.time() >= self.next_poll:
-                    hours = float(self.pluginPrefs.get("pollHours", 12) or 12)
-                    self.next_poll = time.time() + hours * 3600
-                    self.refresh()
-                self.sleep(30)
+                now = time.time()
+                for dev in self._devices("nwlAccount"):
+                    if dev.id in self.clients and now >= self.next_poll.get(dev.id, 0):
+                        hours = float(dev.pluginProps.get("pollHours", 12) or 12)
+                        self.next_poll[dev.id] = now + hours * 3600
+                        self.refresh_account(dev.id)
+                self.sleep(20)
         except self.StopThread:
             pass
+
+    # ------------------------------------------------------------ config menus
+    def findAccountsButton(self, valuesDict, typeId, devId):
+        email = (valuesDict.get("email") or "").strip()
+        password = valuesDict.get("password") or ""
+        errors = indigo.Dict()
+        if not email or not password:
+            errors["email"] = "Enter the email and password first"
+            return valuesDict, errors
+        try:
+            client = NWLClient(email, password, self.logger)
+            accounts = client.get_accounts()
+            client.logout()
+        except Exception as exc:
+            errors["email"] = "Login failed: %s" % exc
+            return valuesDict, errors
+        self.account_cache[devId] = [(a["accountId"], "%s - %s" % (a["accountId"], (a["address"] or "").strip()))
+                                     for a in accounts]
+        self.logger.info("Found %d account(s) on this login" % len(accounts))
+        if accounts and valuesDict.get("accountId", "first") in ("", "first"):
+            valuesDict["accountId"] = accounts[0]["accountId"]
+        return valuesDict
+
+    def accountMenu(self, filter="", valuesDict=None, typeId="", targetId=0):
+        items = [("first", "First account on this login")]
+        cached = self.account_cache.get(targetId, [])
+        current = (valuesDict or {}).get("accountId", "")
+        if current and current != "first" and current not in dict(cached):
+            items.append((current, "%s %s" % (current, (valuesDict or {}).get("address", "")).strip()))
+        return items + cached
+
+    def accountDeviceMenu(self, filter="", valuesDict=None, typeId="", targetId=0):
+        return [(str(d.id), d.name) for d in indigo.devices.iter("self.nwlAccount")]
+
+    def accountDeviceMenuAny(self, filter="", valuesDict=None, typeId="", targetId=0):
+        return [("any", "Any account")] + self.accountDeviceMenu()
 
     # ------------------------------------------------------------------ refresh
     def _devices(self, type_id):
         return [d for d in indigo.devices.iter("self." + type_id) if d.enabled]
 
-    def _error(self, msg):
-        if msg != self.last_error:
-            self.logger.error(msg)
-            self.last_error = msg
-        else:
-            self.logger.debug(msg)
-        for type_id in ("nwlAccount",):
-            for dev in self._devices(type_id):
-                dev.updateStateOnServer("status", msg[:200])
+    def _smart_account_id(self, sdev):
+        try:
+            return int(sdev.pluginProps.get("accountDevice", 0) or 0)
+        except ValueError:
+            return 0
 
-    def refresh(self, force_smart=False):
-        if not self.client:
-            return
-        if not any(self._devices(t) for t in NOISY_STATES):
-            self.logger.debug("No Northumbrian Water devices yet - skipping refresh")
+    def _error(self, dev, msg):
+        if msg != self.last_error.get(dev.id):
+            self.logger.error("%s: %s" % (dev.name, msg))
+            self.last_error[dev.id] = msg
+        else:
+            self.logger.debug("%s: %s" % (dev.name, msg))
+        dev.updateStatesOnServer([{"key": "status", "value": msg[:200]},
+                                  {"key": "displayState", "value": "Error"}])
+        dev.setErrorStateOnServer("error")
+
+    def refresh_account(self, dev_id, force_smart=False):
+        dev = indigo.devices.get(dev_id)
+        client = self.clients.get(dev_id)
+        if dev is None or client is None or not dev.enabled:
             return
         with self.lock:
             try:
-                accounts = self.client.get_accounts()
+                accounts = client.get_accounts()
                 if not accounts:
-                    self._error("NWL: no accounts found on this login")
+                    self._error(dev, "no accounts found on this login")
                     return
-                if len(accounts) > 1:
-                    self.logger.debug("NWL: %d accounts found, using the first" % len(accounts))
-                acct = accounts[0]
-                detail = self.client.bind_account(acct["accountId"], acct["premiseId"])
-                transactions = self.client.get_bills_payments(acct["accountId"])
+                wanted = dev.pluginProps.get("accountId", "first")
+                if wanted in ("", "first"):
+                    wanted = ""
+                acct = next((a for a in accounts if a["accountId"] == wanted), None) if wanted else accounts[0]
+                if acct is None:
+                    self._error(dev, "account %s not found on this login" % wanted)
+                    return
+                detail = client.bind_account(acct["accountId"], acct["premiseId"])
+                transactions = client.get_bills_payments(acct["accountId"])
             except NWLAuthError as exc:
-                self._error("NWL login failed: %s" % exc)
-                if not self.login_failed_fired:
-                    self.login_failed_fired = True
-                    self._fire("loginFailed")
+                self._error(dev, "login failed: %s" % exc)
+                if dev.id not in self.login_failed_fired:
+                    self.login_failed_fired.add(dev.id)
+                    self._fire("loginFailed", dev.id)
                 return
-            except NWLError as exc:
-                self._error("NWL update failed: %s" % exc)
-                return
-            except Exception as exc:  # network etc.
-                self._error("NWL update failed: %s" % exc)
+            except Exception as exc:
+                self._error(dev, "update failed: %s" % exc)
                 self.logger.debug("detail", exc_info=True)
                 return
 
-            self.login_failed_fired = False
-            if self.last_error:
-                self.logger.info("NWL account updated OK")
-            self.last_error = None
+            self.login_failed_fired.discard(dev.id)
+            if self.last_error.pop(dev.id, None):
+                self.logger.info("%s: updated OK" % dev.name)
+            dev.setErrorStateOnServer(None)
+            self._update_account(dev, detail, transactions)
 
-            self._update_account(detail, transactions)
+            alert = None
+            for sdev in self._devices("nwlSmartMeter"):
+                if self._smart_account_id(sdev) != dev.id:
+                    continue
+                hours = float(sdev.pluginProps.get("smartCheckHours", 12) or 12)
+                if force_smart or time.time() >= self.next_smart.get(sdev.id, 0):
+                    self.next_smart[sdev.id] = time.time() + hours * 3600
+                    try:
+                        alert = self._check_smart(sdev, client, acct, detail, dev.id)["alert"]
+                    except Exception as exc:
+                        self.logger.error("%s: smart meter check failed: %s" % (sdev.name, exc))
+                        self.logger.debug("detail", exc_info=True)
+                if alert is None:
+                    alert = indigo.devices[sdev.id].states.get("usageAlert", "none")
 
-            smart = None
-            smart_hours = float(self.pluginPrefs.get("smartCheckHours", 12) or 12)
-            if force_smart or time.time() >= self.next_smart:
-                self.next_smart = time.time() + smart_hours * 3600
-                smart = self._check_smart(acct, detail)
+            events = self._area_events(client, detail) if dev.pluginProps.get("checkAreaEvents", True) else []
+            self._update_notifications(dev, client, detail, alert or "none", events)
 
-            events = []
-            if self.pluginPrefs.get("checkAreaEvents", True):
-                events = self._area_events(detail)
-
-            self._update_notifications(detail, smart, events)
-
-    # ------------------------------------------------------------------ account
-    def _update_account(self, detail, transactions):
+    def _update_account(self, dev, detail, transactions):
         account = fld(detail, "account") or {}
         payment = fld(detail, "payment") or {}
         premise = fld(detail, "premise") or {}
@@ -252,7 +328,7 @@ class Plugin(indigo.PluginBase):
         bill_id = last_bill["billId"] if last_bill else ""
         pay_key = ("%s|%.2f" % (last_pay["date"], last_pay["amount"])) if last_pay else ""
 
-        for dev in self._devices("nwlAccount"):
+        if True:
             prev_bill = dev.states.get("lastBillId", "")
             prev_pay = "%s|%.2f" % (dev.states.get("lastPaymentDate", ""),
                                     -abs(_num(dev.states.get("lastPaymentAmount", 0))))
@@ -285,24 +361,24 @@ class Plugin(indigo.PluginBase):
             ])
 
             if bill_id and prev_bill and bill_id != prev_bill:
-                self.logger.info(u"New NWL bill: £%.2f (%s)" % (last_bill["amount"], last_bill["date"]))
-                self._fire("newBill")
+                self.logger.info(u"%s: new bill" % dev.name + u" £%.2f (%s)" % (last_bill["amount"], last_bill["date"]))
+                self._fire("newBill", dev.id)
             if pay_key and prev_pay_known and pay_key != prev_pay:
-                self.logger.info(u"New NWL payment: £%.2f (%s)" % (abs(last_pay["amount"]), last_pay["date"]))
-                self._fire("newPayment")
+                self.logger.info(u"%s: new payment" % dev.name + u" £%.2f (%s)" % (abs(last_pay["amount"]), last_pay["date"]))
+                self._fire("newPayment", dev.id)
 
     # -------------------------------------------------------------------- smart
-    def _fetch_hourly(self, account_id, serial, days):
+    def _fetch_hourly(self, client, account_id, serial, days):
         """Hourly rows for the given local days; failures on single days are skipped."""
         rows = []
         for day in days:
             try:
-                rows.extend(self.client.get_hourly_usage(account_id, serial, day))
+                rows.extend(client.get_hourly_usage(account_id, serial, day))
             except NWLError as exc:
                 self.logger.debug("Hourly usage for %s failed: %s" % (day, exc))
         return rows
 
-    def _check_smart(self, acct, detail):
+    def _check_smart(self, sdev, client, acct, detail, acct_dev_id):
         """Updates smart meter devices; returns alert info for notifications."""
         meters = fld(detail, "meters") or []
         meter = meters[0] if meters else {}
@@ -310,9 +386,9 @@ class Plugin(indigo.PluginBase):
         smart_status = str(fld(meter, "smartStatus", "") or "")
         account_id = acct["accountId"]
         today = datetime.now().date()
-        lookback = int(self.pluginPrefs.get("lookbackDays", 7) or 7)
+        lookback = int(sdev.pluginProps.get("lookbackDays", 7) or 7)
 
-        was_available = any(d.states.get("smartDataAvailable", False) for d in self._devices("nwlSmartMeter"))
+        was_available = bool(sdev.states.get("smartDataAvailable", False))
         hourly, portal_daily, alerts, reads = [], [], [], []
         if serial:
             if was_available:
@@ -320,24 +396,24 @@ class Plugin(indigo.PluginBase):
             else:
                 # cheap check while waiting: the last three days only
                 days = [today - timedelta(days=n) for n in (3, 2, 1)]
-            hourly = self._fetch_hourly(account_id, serial, days)
+            hourly = self._fetch_hourly(client, account_id, serial, days)
             try:
-                portal_daily = self.client.get_daily_usage(account_id, serial)
+                portal_daily = client.get_daily_usage(account_id, serial)
             except NWLError as exc:
                 self.logger.debug("Daily usage check failed: %s" % exc)
             if hourly and not was_available and lookback > 3:
                 # data has just appeared: fill in the rest of the window
                 extra = [today - timedelta(days=n) for n in range(lookback, 3, -1)] + [today]
-                hourly.extend(self._fetch_hourly(account_id, serial, extra))
+                hourly.extend(self._fetch_hourly(client, account_id, serial, extra))
             try:
-                status = self.client.get_smart_alert_status(
+                status = client.get_smart_alert_status(
                     account_id, serial, fld(fld(detail, "account") or {}, "startDate", "") or "")
                 if isinstance(status, dict):
                     alerts = status.get("usageAlertState") or []
             except NWLError as exc:
                 self.logger.debug("Smart alert check failed: %s" % exc)
             try:
-                reads = self.client.get_meter_read_history(account_id, acct["premiseId"], serial)
+                reads = client.get_meter_read_history(account_id, acct["premiseId"], serial)
             except NWLError as exc:
                 self.logger.debug("Meter read history failed: %s" % exc)
 
@@ -380,7 +456,8 @@ class Plugin(indigo.PluginBase):
         hourly_json = [{"start": local_day_time(r["start"]), "litres": r["litres"],
                         "cost": r["cost"], "estimated": r["estimated"]} for r in hours[-48:]]
 
-        for dev in self._devices("nwlSmartMeter"):
+        dev = sdev
+        if True:
             dev_was = bool(dev.states.get("smartDataAvailable", False))
             prev_alert = dev.states.get("usageAlert", "none") or "none"
             since = dev.states.get("smartDataAvailableSince", "")
@@ -432,29 +509,29 @@ class Plugin(indigo.PluginBase):
 
             if available and not dev_was:
                 self.logger.info("Northumbrian Water smart meter data is now available")
-                self._fire("smartDataAvailable")
+                self._fire("smartDataAvailable", acct_dev_id)
             if alert != "none" and alert != prev_alert:
                 self.logger.warning("Northumbrian Water %s alert on your smart meter"
                                     % ("leak" if alert == "leak" else "high usage"))
-                self._fire("usageAlert")
+                self._fire("usageAlert", acct_dev_id)
 
         return {"alert": alert, "meter": meter}
 
     # ----------------------------------------------------------- area events
-    def _area_events(self, detail):
+    def _area_events(self, client, detail):
         premise = fld(detail, "premise") or {}
         address = fld(premise, "propertyAddress", "") or ""
         postcode = address.split(",")[-1].strip() if address else ""
         if not postcode:
             return []
         try:
-            return self.client.get_area_events(postcode, fld(premise, "gisX"), fld(premise, "gisY"))
+            return client.get_area_events(postcode, fld(premise, "gisX"), fld(premise, "gisY"))
         except Exception as exc:
             self.logger.debug("Area events check failed: %s" % exc)
             return []
 
     # ---------------------------------------------------------- notifications
-    def _build_notifications(self, detail, smart, events):
+    def _build_notifications(self, client, detail, alert, events):
         account = fld(detail, "account") or {}
         person = fld(detail, "person") or {}
         premise = fld(detail, "premise") or {}
@@ -477,7 +554,7 @@ class Plugin(indigo.PluginBase):
             add("occupiers", "Tell NWL how many people live here",
                 "The number of occupiers isn't set on the account.")
 
-        profile = (self.client.user_profile or {}) if self.client else {}
+        profile = client.user_profile or {}
         viewed = parse_date(profile.get("ProfilePageViewed") or "")
         if viewed is None or datetime.now() - viewed > timedelta(days=365):
             add("profile-review", "Check your profile details",
@@ -508,12 +585,6 @@ class Plugin(indigo.PluginBase):
             add("dd-ineligible", "Direct Debit not available",
                 "This account currently can't pay by Direct Debit.")
 
-        alert = (smart or {}).get("alert")
-        if alert is None:
-            # smart check didn't run this time - keep the last known alert
-            for dev in self._devices("nwlSmartMeter"):
-                alert = dev.states.get("usageAlert", "none")
-                break
         if alert == "leak":
             add("smart-leak", "Possible leak detected",
                 "Your smart meter suggests water is running continuously.")
@@ -530,110 +601,120 @@ class Plugin(indigo.PluginBase):
                     name[:1].upper() + name[1:].lower())
         return found
 
-    def _update_notifications(self, detail, smart, events):
-        found = self._build_notifications(detail, smart, events)
-        active_ids = set()
-        new_items = []
+    def _update_notifications(self, dev, client, detail, alert, events):
+        found = self._build_notifications(client, detail, alert, events)
+        state = self.notif_state.setdefault(str(dev.id), {})
+        active, new_items = set(), []
         for item in found:
             nid = item["id"]
-            active_ids.add(nid)
-            existing = self.notif_state.get(nid)
+            active.add(nid)
+            existing = state.get(nid)
             if existing is None:
                 item.update({"firstSeen": _now_str(), "read": False})
-                self.notif_state[nid] = item
+                state[nid] = item
                 new_items.append(item)
             else:
-                existing["title"] = item["title"]
-                existing["text"] = item["text"]
-        for nid in list(self.notif_state):
-            if nid not in active_ids:
-                self.logger.debug("NWL notification resolved: %s" % self.notif_state[nid]["title"])
-                del self.notif_state[nid]
+                existing["title"], existing["text"] = item["title"], item["text"]
+        for nid in list(state):
+            if nid not in active:
+                self.logger.debug("%s: notification resolved: %s" % (dev.name, state[nid]["title"]))
+                del state[nid]
         self._save_notif_state()
-        self._update_notification_devices()
+        self._update_notification_states(dev)
         for item in new_items:
-            self.logger.info("New NWL notification: %s" % item["title"])
+            self.logger.info("%s: new notification: %s" % (dev.name, item["title"]))
         if new_items:
-            self._fire("newNotification")
+            self._fire("newNotification", dev.id)
 
-    def _sorted_notifications(self):
-        return sorted(self.notif_state.values(), key=lambda n: n.get("firstSeen", ""), reverse=True)
+    def _sorted_notifications(self, dev_id):
+        items = self.notif_state.get(str(dev_id), {}).values()
+        return sorted(items, key=lambda n: n.get("firstSeen", ""), reverse=True)
 
-    def _update_notification_devices(self):
-        items = self._sorted_notifications()
+    def _update_notification_states(self, dev):
+        items = self._sorted_notifications(dev.id)
         unread = [n for n in items if not n.get("read")]
         latest = unread[0] if unread else None
-        display = ("%d unread" % len(unread)) if unread else "All caught up"
-        for dev in self._devices("nwlNotifications"):
-            dev.updateStatesOnServer([
-                {"key": "unreadCount", "value": len(unread)},
-                {"key": "totalCount", "value": len(items)},
-                {"key": "hasUnread", "value": bool(unread)},
-                {"key": "latestTitle", "value": latest["title"] if latest else ""},
-                {"key": "latestText", "value": latest["text"] if latest else ""},
-                {"key": "notificationsJson", "value": json.dumps(items)[:30000]},
-                {"key": "lastUpdated", "value": _now_str()},
-                {"key": "displayState", "value": display},
-            ])
+        dev.updateStatesOnServer([
+            {"key": "unreadCount", "value": len(unread)},
+            {"key": "totalCount", "value": len(items)},
+            {"key": "hasUnread", "value": bool(unread)},
+            {"key": "latestTitle", "value": latest["title"] if latest else ""},
+            {"key": "latestText", "value": latest["text"] if latest else ""},
+            {"key": "notificationsJson", "value": json.dumps(items)[:30000]},
+        ])
 
     def _save_notif_state(self):
         self.pluginPrefs["notificationState"] = json.dumps(self.notif_state)
 
-    def _set_read(self, ids, read=True):
+    def _set_read(self, dev_id, ids, read=True):
+        state = self.notif_state.get(str(dev_id), {})
         changed = 0
         for nid in ids:
-            item = self.notif_state.get(nid)
+            item = state.get(nid)
             if item and item.get("read") != read:
                 item["read"] = read
                 changed += 1
         if changed:
             self._save_notif_state()
-            self._update_notification_devices()
+            dev = indigo.devices.get(dev_id)
+            if dev:
+                self._update_notification_states(dev)
         return changed
 
     # ---------------------------------------------------------------- actions
     def notificationMenu(self, filter="", valuesDict=None, typeId="", targetId=0):
-        items = self._sorted_notifications()
+        items = self._sorted_notifications(targetId)
         if not items:
-            return [("", "- no notifications -")]
+            return [("none", "- no notifications -")]
         return [(n["id"], "%s%s" % (n["title"], "" if n.get("read") else " (unread)")) for n in items]
 
+    def _start(self, dev_id, force_smart=False):
+        threading.Thread(target=self.refresh_account, args=(dev_id,),
+                         kwargs={"force_smart": force_smart}, daemon=True).start()
+
     def actionRefreshNow(self, action, dev=None):
-        threading.Thread(target=self.refresh, daemon=True).start()
+        self._start(action.deviceId)
 
     def actionCheckSmartNow(self, action, dev=None):
-        threading.Thread(target=self.refresh, kwargs={"force_smart": True}, daemon=True).start()
+        self._start(action.deviceId, force_smart=True)
 
     def actionMarkRead(self, action, dev=None):
         nid = action.props.get("notificationId", "")
-        if nid and self._set_read([nid]):
-            self.logger.info("Marked NWL notification as read: %s" % self.notif_state[nid]["title"])
+        if nid and nid != "none" and self._set_read(action.deviceId, [nid]):
+            self.logger.info("Marked NWL notification as read: %s"
+                             % self.notif_state[str(action.deviceId)][nid]["title"])
 
-    def actionMarkAllRead(self, action=None, dev=None):
-        count = self._set_read(list(self.notif_state), True)
+    def actionMarkAllRead(self, action, dev=None):
+        count = self._set_read(action.deviceId, list(self.notif_state.get(str(action.deviceId), {})), True)
         self.logger.info("Marked %d NWL notification(s) as read" % count)
 
-    def actionMarkAllUnread(self, action=None, dev=None):
-        count = self._set_read(list(self.notif_state), False)
+    def actionMarkAllUnread(self, action, dev=None):
+        count = self._set_read(action.deviceId, list(self.notif_state.get(str(action.deviceId), {})), False)
         self.logger.info("Marked %d NWL notification(s) as unread" % count)
 
     # ------------------------------------------------------------------ menus
     def menuRefreshNow(self):
-        self.logger.info("Refreshing Northumbrian Water account...")
-        self.actionRefreshNow(None)
+        self.logger.info("Refreshing Northumbrian Water accounts...")
+        for dev in self._devices("nwlAccount"):
+            self._start(dev.id)
 
     def menuCheckSmartNow(self):
         self.logger.info("Checking Northumbrian Water smart meter data...")
-        self.actionCheckSmartNow(None)
+        for dev in self._devices("nwlAccount"):
+            self._start(dev.id, force_smart=True)
 
     def menuMarkAllRead(self):
-        self.actionMarkAllRead()
+        total = 0
+        for dev in self._devices("nwlAccount"):
+            total += self._set_read(dev.id, list(self.notif_state.get(str(dev.id), {})), True)
+        self.logger.info("Marked %d NWL notification(s) as read" % total)
 
     def menuListNotifications(self):
-        items = self._sorted_notifications()
-        if not items:
+        any_items = False
+        for dev in self._devices("nwlAccount"):
+            for n in self._sorted_notifications(dev.id):
+                any_items = True
+                self.logger.info("%s: %s %s - %s (since %s)" % (dev.name, "   " if n.get("read") else "[!]",
+                                                             n["title"], n["text"], n.get("firstSeen", "")))
+        if not any_items:
             self.logger.info("No active NWL notifications")
-            return
-        for n in items:
-            self.logger.info("%s %s - %s (since %s)" % ("   " if n.get("read") else "[!]",
-                                                       n["title"], n["text"], n.get("firstSeen", "")))

@@ -1,49 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PluginConfig>
-	<Field id="loginTitle" type="label" fontColor="darkgray">
-		<Label>Your nwl.co.uk online account login (the same details you use on the website).</Label>
+	<Field id="info" type="label" fontColor="darkgray">
+		<Label>Login details are set on each NWL Account device, so you can monitor more than one account.</Label>
 	</Field>
-	<Field id="email" type="textfield">
-		<Label>Email address:</Label>
-	</Field>
-	<Field id="password" type="textfield" secure="true">
-		<Label>Password:</Label>
-	</Field>
-	<Field id="sep1" type="separator"/>
-	<Field id="pollHours" type="menu" defaultValue="12">
-		<Label>Check account every:</Label>
-		<List>
-			<Option value="3">3 hours</Option>
-			<Option value="6">6 hours</Option>
-			<Option value="12">12 hours</Option>
-			<Option value="24">24 hours</Option>
-		</List>
-	</Field>
-	<Field id="smartCheckHours" type="menu" defaultValue="12">
-		<Label>Check smart meter data every:</Label>
-		<List>
-			<Option value="6">6 hours</Option>
-			<Option value="12">12 hours</Option>
-			<Option value="24">24 hours</Option>
-		</List>
-	</Field>
-	<Field id="lookbackDays" type="menu" defaultValue="7">
-		<Label>Smart data window:</Label>
-		<List>
-			<Option value="3">3 days</Option>
-			<Option value="7">7 days</Option>
-			<Option value="10">10 days</Option>
-			<Option value="14">14 days</Option>
-		</List>
-	</Field>
-	<Field id="smartNote" type="label" fontColor="darkgray" fontSize="small">
-		<Label>NWL publishes smart readings a day or two late and sometimes fills in gaps later, so each check re-reads the whole window.</Label>
-	</Field>
-	<Field id="checkAreaEvents" type="checkbox" defaultValue="true">
-		<Label>Include supply problems in my area:</Label>
-		<Description>Adds NWL network events near your postcode to the notifications</Description>
-	</Field>
-	<Field id="sep2" type="separator"/>
 	<Field id="showDebugInfo" type="checkbox" defaultValue="false">
 		<Label>Show debug info in Event Log:</Label>
 	</Field>

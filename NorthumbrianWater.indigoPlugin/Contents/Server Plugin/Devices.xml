@@ -2,7 +2,41 @@
 <Devices>
 
 	<Device type="custom" id="nwlAccount">
-		<Name>NWL Account &amp; Billing</Name>
+		<Name>NWL Account</Name>
+		<ConfigUI>
+			<Field id="loginTitle" type="label" fontColor="darkgray">
+				<Label>Your nwl.co.uk online account login (the same details you use on the website).</Label>
+			</Field>
+			<Field id="email" type="textfield">
+				<Label>Email address:</Label>
+			</Field>
+			<Field id="password" type="textfield" secure="true">
+				<Label>Password:</Label>
+			</Field>
+			<Field id="findAccounts" type="button">
+				<Label/>
+				<Title>Find Accounts on This Login</Title>
+				<CallbackMethod>findAccountsButton</CallbackMethod>
+			</Field>
+			<Field id="accountId" type="menu" defaultValue="first">
+				<Label>Account:</Label>
+				<List class="self" method="accountMenu" dynamicReload="true"/>
+			</Field>
+			<Field id="sep1" type="separator"/>
+			<Field id="pollHours" type="menu" defaultValue="12">
+				<Label>Check account every:</Label>
+				<List>
+					<Option value="3">3 hours</Option>
+					<Option value="6">6 hours</Option>
+					<Option value="12">12 hours</Option>
+					<Option value="24">24 hours</Option>
+				</List>
+			</Field>
+			<Field id="checkAreaEvents" type="checkbox" defaultValue="true">
+				<Label>Include supply problems in my area:</Label>
+				<Description>Adds NWL network events near the property to the notifications</Description>
+			</Field>
+		</ConfigUI>
 		<States>
 			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
 			<State id="status"><ValueType>String</ValueType><TriggerLabel>Status</TriggerLabel><ControlPageLabel>Status</ControlPageLabel></State>
@@ -26,6 +60,12 @@
 			<State id="numberOfOccupiers"><ValueType>Number</ValueType><TriggerLabel>Number of Occupiers</TriggerLabel><ControlPageLabel>Occupiers</ControlPageLabel></State>
 			<State id="transactionCount"><ValueType>Number</ValueType><TriggerLabel>Transaction Count</TriggerLabel><ControlPageLabel>Transactions</ControlPageLabel></State>
 			<State id="transactionsJson"><ValueType>String</ValueType><TriggerLabel>Transactions (JSON)</TriggerLabel><ControlPageLabel>Transactions JSON</ControlPageLabel></State>
+			<State id="unreadCount"><ValueType>Number</ValueType><TriggerLabel>Notifications: Unread Notifications</TriggerLabel><ControlPageLabel>Unread</ControlPageLabel></State>
+			<State id="totalCount"><ValueType>Number</ValueType><TriggerLabel>Notifications: Active Notifications</TriggerLabel><ControlPageLabel>Active</ControlPageLabel></State>
+			<State id="hasUnread"><ValueType>Boolean</ValueType><TriggerLabel>Notifications: Has Unread</TriggerLabel><ControlPageLabel>Has Unread</ControlPageLabel></State>
+			<State id="latestTitle"><ValueType>String</ValueType><TriggerLabel>Notifications: Latest Unread Title</TriggerLabel><ControlPageLabel>Latest Title</ControlPageLabel></State>
+			<State id="latestText"><ValueType>String</ValueType><TriggerLabel>Notifications: Latest Unread Text</TriggerLabel><ControlPageLabel>Latest Text</ControlPageLabel></State>
+			<State id="notificationsJson"><ValueType>String</ValueType><TriggerLabel>Notifications: Notifications (JSON)</TriggerLabel><ControlPageLabel>Notifications JSON</ControlPageLabel></State>
 			<State id="lastUpdated"><ValueType>String</ValueType><TriggerLabel>Last Updated</TriggerLabel><ControlPageLabel>Last Updated</ControlPageLabel></State>
 		</States>
 		<UiDisplayStateId>displayState</UiDisplayStateId>
@@ -33,6 +73,32 @@
 
 	<Device type="custom" id="nwlSmartMeter">
 		<Name>NWL Smart Meter</Name>
+		<ConfigUI>
+			<Field id="accountDevice" type="menu">
+				<Label>NWL account device:</Label>
+				<List class="self" method="accountDeviceMenu" dynamicReload="true"/>
+			</Field>
+			<Field id="smartCheckHours" type="menu" defaultValue="12">
+				<Label>Check smart meter data every:</Label>
+				<List>
+					<Option value="6">6 hours</Option>
+					<Option value="12">12 hours</Option>
+					<Option value="24">24 hours</Option>
+				</List>
+			</Field>
+			<Field id="lookbackDays" type="menu" defaultValue="7">
+				<Label>Smart data window:</Label>
+				<List>
+					<Option value="3">3 days</Option>
+					<Option value="7">7 days</Option>
+					<Option value="10">10 days</Option>
+					<Option value="14">14 days</Option>
+				</List>
+			</Field>
+			<Field id="smartNote" type="label" fontColor="darkgray" fontSize="small">
+				<Label>NWL publishes smart readings a day or two late and sometimes fills in gaps later, so each check re-reads the whole window.</Label>
+			</Field>
+		</ConfigUI>
 		<States>
 			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
 			<State id="smartDataAvailable"><ValueType>Boolean</ValueType><TriggerLabel>Smart Data Available</TriggerLabel><ControlPageLabel>Smart Data Available</ControlPageLabel></State>
@@ -68,19 +134,5 @@
 		<UiDisplayStateId>displayState</UiDisplayStateId>
 	</Device>
 
-	<Device type="custom" id="nwlNotifications">
-		<Name>NWL Notifications</Name>
-		<States>
-			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
-			<State id="unreadCount"><ValueType>Number</ValueType><TriggerLabel>Unread Notifications</TriggerLabel><ControlPageLabel>Unread</ControlPageLabel></State>
-			<State id="totalCount"><ValueType>Number</ValueType><TriggerLabel>Active Notifications</TriggerLabel><ControlPageLabel>Active</ControlPageLabel></State>
-			<State id="hasUnread"><ValueType>Boolean</ValueType><TriggerLabel>Has Unread</TriggerLabel><ControlPageLabel>Has Unread</ControlPageLabel></State>
-			<State id="latestTitle"><ValueType>String</ValueType><TriggerLabel>Latest Unread Title</TriggerLabel><ControlPageLabel>Latest Title</ControlPageLabel></State>
-			<State id="latestText"><ValueType>String</ValueType><TriggerLabel>Latest Unread Text</TriggerLabel><ControlPageLabel>Latest Text</ControlPageLabel></State>
-			<State id="notificationsJson"><ValueType>String</ValueType><TriggerLabel>Notifications (JSON)</TriggerLabel><ControlPageLabel>Notifications JSON</ControlPageLabel></State>
-			<State id="lastUpdated"><ValueType>String</ValueType><TriggerLabel>Last Updated</TriggerLabel><ControlPageLabel>Last Updated</ControlPageLabel></State>
-		</States>
-		<UiDisplayStateId>displayState</UiDisplayStateId>
-	</Device>
 
 </Devices>
