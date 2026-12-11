@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Devices>
+
+	<Device type="custom" id="nwlAccount">
+		<Name>NWL Account &amp; Billing</Name>
+		<States>
+			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
+			<State id="status"><ValueType>String</ValueType><TriggerLabel>Status</TriggerLabel><ControlPageLabel>Status</ControlPageLabel></State>
+			<State id="accountBalance"><ValueType>Number</ValueType><TriggerLabel>Account Balance (£, negative = in credit)</TriggerLabel><ControlPageLabel>Account Balance</ControlPageLabel></State>
+			<State id="balanceText"><ValueType>String</ValueType><TriggerLabel>Balance Text</TriggerLabel><ControlPageLabel>Balance</ControlPageLabel></State>
+			<State id="inCredit"><ValueType>Boolean</ValueType><TriggerLabel>In Credit</TriggerLabel><ControlPageLabel>In Credit</ControlPageLabel></State>
+			<State id="lastBillDate"><ValueType>String</ValueType><TriggerLabel>Last Bill Date</TriggerLabel><ControlPageLabel>Last Bill Date</ControlPageLabel></State>
+			<State id="lastBillAmount"><ValueType>Number</ValueType><TriggerLabel>Last Bill Amount (£)</TriggerLabel><ControlPageLabel>Last Bill Amount</ControlPageLabel></State>
+			<State id="lastBillId"><ValueType>String</ValueType><TriggerLabel>Last Bill ID</TriggerLabel><ControlPageLabel>Last Bill ID</ControlPageLabel></State>
+			<State id="lastBillPeriodStart"><ValueType>String</ValueType><TriggerLabel>Last Bill Period Start</TriggerLabel><ControlPageLabel>Bill Period Start</ControlPageLabel></State>
+			<State id="lastBillPeriodEnd"><ValueType>String</ValueType><TriggerLabel>Last Bill Period End</TriggerLabel><ControlPageLabel>Bill Period End</ControlPageLabel></State>
+			<State id="nextBillDueDate"><ValueType>String</ValueType><TriggerLabel>Next Bill Due</TriggerLabel><ControlPageLabel>Next Bill Due</ControlPageLabel></State>
+			<State id="lastPaymentDate"><ValueType>String</ValueType><TriggerLabel>Last Payment Date</TriggerLabel><ControlPageLabel>Last Payment Date</ControlPageLabel></State>
+			<State id="lastPaymentAmount"><ValueType>Number</ValueType><TriggerLabel>Last Payment Amount (£)</TriggerLabel><ControlPageLabel>Last Payment Amount</ControlPageLabel></State>
+			<State id="lastPaymentMethod"><ValueType>String</ValueType><TriggerLabel>Last Payment Method</TriggerLabel><ControlPageLabel>Last Payment Method</ControlPageLabel></State>
+			<State id="nextInstalmentAmount"><ValueType>Number</ValueType><TriggerLabel>Next Instalment Amount (£)</TriggerLabel><ControlPageLabel>Next Instalment</ControlPageLabel></State>
+			<State id="nextInstalmentDate"><ValueType>String</ValueType><TriggerLabel>Next Instalment Date</TriggerLabel><ControlPageLabel>Next Instalment Date</ControlPageLabel></State>
+			<State id="directDebit"><ValueType>Boolean</ValueType><TriggerLabel>Paying by Direct Debit</TriggerLabel><ControlPageLabel>Direct Debit</ControlPageLabel></State>
+			<State id="eBilling"><ValueType>Boolean</ValueType><TriggerLabel>Paperless Billing</TriggerLabel><ControlPageLabel>Paperless</ControlPageLabel></State>
+			<State id="measured"><ValueType>Boolean</ValueType><TriggerLabel>Metered Charging</TriggerLabel><ControlPageLabel>Metered</ControlPageLabel></State>
+			<State id="numberOfOccupiers"><ValueType>Number</ValueType><TriggerLabel>Number of Occupiers</TriggerLabel><ControlPageLabel>Occupiers</ControlPageLabel></State>
+			<State id="transactionCount"><ValueType>Number</ValueType><TriggerLabel>Transaction Count</TriggerLabel><ControlPageLabel>Transactions</ControlPageLabel></State>
+			<State id="transactionsJson"><ValueType>String</ValueType><TriggerLabel>Transactions (JSON)</TriggerLabel><ControlPageLabel>Transactions JSON</ControlPageLabel></State>
+			<State id="lastUpdated"><ValueType>String</ValueType><TriggerLabel>Last Updated</TriggerLabel><ControlPageLabel>Last Updated</ControlPageLabel></State>
+		</States>
+		<UiDisplayStateId>displayState</UiDisplayStateId>
+	</Device>
+
+	<Device type="custom" id="nwlSmartMeter">
+		<Name>NWL Smart Meter</Name>
+		<States>
+			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
+			<State id="smartDataAvailable"><ValueType>Boolean</ValueType><TriggerLabel>Smart Data Available</TriggerLabel><ControlPageLabel>Smart Data Available</ControlPageLabel></State>
+			<State id="smartDataAvailableSince"><ValueType>String</ValueType><TriggerLabel>Smart Data Available Since</TriggerLabel><ControlPageLabel>Available Since</ControlPageLabel></State>
+			<State id="smartStatus"><ValueType>String</ValueType><TriggerLabel>Smart Status (COMM = commissioned)</TriggerLabel><ControlPageLabel>Smart Status</ControlPageLabel></State>
+			<State id="smartStatusDate"><ValueType>String</ValueType><TriggerLabel>Smart Status Date</TriggerLabel><ControlPageLabel>Smart Status Date</ControlPageLabel></State>
+			<State id="meterSerial"><ValueType>String</ValueType><TriggerLabel>Meter Serial</TriggerLabel><ControlPageLabel>Meter Serial</ControlPageLabel></State>
+			<State id="meterInstalledDate"><ValueType>String</ValueType><TriggerLabel>Meter Installed</TriggerLabel><ControlPageLabel>Installed</ControlPageLabel></State>
+			<State id="meterLocation"><ValueType>String</ValueType><TriggerLabel>Meter Location</TriggerLabel><ControlPageLabel>Location</ControlPageLabel></State>
+			<State id="lastReading"><ValueType>Number</ValueType><TriggerLabel>NWL Last Reading (m³)</TriggerLabel><ControlPageLabel>Last Reading</ControlPageLabel></State>
+			<State id="lastReadingDate"><ValueType>String</ValueType><TriggerLabel>NWL Last Reading Date</TriggerLabel><ControlPageLabel>Last Reading Date</ControlPageLabel></State>
+			<State id="lastActualReading"><ValueType>Number</ValueType><TriggerLabel>NWL Last Actual Reading (m³)</TriggerLabel><ControlPageLabel>Last Actual Reading</ControlPageLabel></State>
+			<State id="readingCount"><ValueType>Number</ValueType><TriggerLabel>Meter Readings on Record</TriggerLabel><ControlPageLabel>Readings on Record</ControlPageLabel></State>
+			<State id="meterReadDue"><ValueType>Boolean</ValueType><TriggerLabel>Meter Reading Requested</TriggerLabel><ControlPageLabel>Reading Requested</ControlPageLabel></State>
+			<State id="lastDataDate"><ValueType>String</ValueType><TriggerLabel>Latest Day With Data</TriggerLabel><ControlPageLabel>Latest Data Day</ControlPageLabel></State>
+			<State id="lastDayLitres"><ValueType>Number</ValueType><TriggerLabel>Latest Day Usage (litres)</TriggerLabel><ControlPageLabel>Latest Day Litres</ControlPageLabel></State>
+			<State id="lastDayCost"><ValueType>Number</ValueType><TriggerLabel>Latest Day Cost (£)</TriggerLabel><ControlPageLabel>Latest Day Cost</ControlPageLabel></State>
+			<State id="lastDayComplete"><ValueType>Boolean</ValueType><TriggerLabel>Latest Day Has All Hours</TriggerLabel><ControlPageLabel>Latest Day Complete</ControlPageLabel></State>
+			<State id="yesterdayLitres"><ValueType>Number</ValueType><TriggerLabel>Yesterday Usage (litres)</TriggerLabel><ControlPageLabel>Yesterday Litres</ControlPageLabel></State>
+			<State id="yesterdayCost"><ValueType>Number</ValueType><TriggerLabel>Yesterday Cost (£)</TriggerLabel><ControlPageLabel>Yesterday Cost</ControlPageLabel></State>
+			<State id="last7DaysLitres"><ValueType>Number</ValueType><TriggerLabel>Last 7 Days Usage (litres)</TriggerLabel><ControlPageLabel>7 Day Litres</ControlPageLabel></State>
+			<State id="last7DaysCost"><ValueType>Number</ValueType><TriggerLabel>Last 7 Days Cost (£)</TriggerLabel><ControlPageLabel>7 Day Cost</ControlPageLabel></State>
+			<State id="latestHourLitres"><ValueType>Number</ValueType><TriggerLabel>Latest Hour Usage (litres)</TriggerLabel><ControlPageLabel>Latest Hour Litres</ControlPageLabel></State>
+			<State id="latestHourTime"><ValueType>String</ValueType><TriggerLabel>Latest Hour (start, UK time)</TriggerLabel><ControlPageLabel>Latest Hour</ControlPageLabel></State>
+			<State id="estimatedHours"><ValueType>Number</ValueType><TriggerLabel>Estimated Hours in Window</TriggerLabel><ControlPageLabel>Estimated Hours</ControlPageLabel></State>
+			<State id="dailyUsageDays"><ValueType>Number</ValueType><TriggerLabel>Days With Smart Usage Data</TriggerLabel><ControlPageLabel>Usage Days</ControlPageLabel></State>
+			<State id="dailyUsageJson"><ValueType>String</ValueType><TriggerLabel>Daily Totals (JSON)</TriggerLabel><ControlPageLabel>Daily Totals JSON</ControlPageLabel></State>
+			<State id="hourlyUsageJson"><ValueType>String</ValueType><TriggerLabel>Last 48 Hours (JSON)</TriggerLabel><ControlPageLabel>Hourly JSON</ControlPageLabel></State>
+			<State id="usageAlert"><ValueType>String</ValueType><TriggerLabel>Usage Alert (none / leak / high)</TriggerLabel><ControlPageLabel>Usage Alert</ControlPageLabel></State>
+			<State id="lastSmartCheck"><ValueType>String</ValueType><TriggerLabel>Last Smart Check</TriggerLabel><ControlPageLabel>Last Smart Check</ControlPageLabel></State>
+			<State id="lastUpdated"><ValueType>String</ValueType><TriggerLabel>Last Updated</TriggerLabel><ControlPageLabel>Last Updated</ControlPageLabel></State>
+		</States>
+		<UiDisplayStateId>displayState</UiDisplayStateId>
+	</Device>
+
+	<Device type="custom" id="nwlNotifications">
+		<Name>NWL Notifications</Name>
+		<States>
+			<State id="displayState"><ValueType>String</ValueType><TriggerLabel>Display State</TriggerLabel><ControlPageLabel>Display State</ControlPageLabel></State>
+			<State id="unreadCount"><ValueType>Number</ValueType><TriggerLabel>Unread Notifications</TriggerLabel><ControlPageLabel>Unread</ControlPageLabel></State>
+			<State id="totalCount"><ValueType>Number</ValueType><TriggerLabel>Active Notifications</TriggerLabel><ControlPageLabel>Active</ControlPageLabel></State>
+			<State id="hasUnread"><ValueType>Boolean</ValueType><TriggerLabel>Has Unread</TriggerLabel><ControlPageLabel>Has Unread</ControlPageLabel></State>
+			<State id="latestTitle"><ValueType>String</ValueType><TriggerLabel>Latest Unread Title</TriggerLabel><ControlPageLabel>Latest Title</ControlPageLabel></State>
+			<State id="latestText"><ValueType>String</ValueType><TriggerLabel>Latest Unread Text</TriggerLabel><ControlPageLabel>Latest Text</ControlPageLabel></State>
+			<State id="notificationsJson"><ValueType>String</ValueType><TriggerLabel>Notifications (JSON)</TriggerLabel><ControlPageLabel>Notifications JSON</ControlPageLabel></State>
+			<State id="lastUpdated"><ValueType>String</ValueType><TriggerLabel>Last Updated</TriggerLabel><ControlPageLabel>Last Updated</ControlPageLabel></State>
+		</States>
+		<UiDisplayStateId>displayState</UiDisplayStateId>
+	</Device>
+
+</Devices>

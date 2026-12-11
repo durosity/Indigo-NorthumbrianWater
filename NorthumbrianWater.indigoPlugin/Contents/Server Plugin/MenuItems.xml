@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MenuItems>
+	<MenuItem id="refreshNow">
+		<Name>Refresh Now</Name>
+		<CallbackMethod>menuRefreshNow</CallbackMethod>
+	</MenuItem>
+	<MenuItem id="checkSmartNow">
+		<Name>Check Smart Meter Data Now</Name>
+		<CallbackMethod>menuCheckSmartNow</CallbackMethod>
+	</MenuItem>
+	<MenuItem id="markAllRead">
+		<Name>Mark All Notifications as Read</Name>
+		<CallbackMethod>menuMarkAllRead</CallbackMethod>
+	</MenuItem>
+	<MenuItem id="listNotifications">
+		<Name>List Notifications in Event Log</Name>
+		<CallbackMethod>menuListNotifications</CallbackMethod>
+	</MenuItem>
+</MenuItems>

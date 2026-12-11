@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Events>
+	<Event id="smartDataAvailable">
+		<Name>Smart meter data has become available</Name>
+	</Event>
+	<Event id="newBill">
+		<Name>New bill issued</Name>
+	</Event>
+	<Event id="newPayment">
+		<Name>New payment recorded</Name>
+	</Event>
+	<Event id="newNotification">
+		<Name>New notification received</Name>
+	</Event>
+	<Event id="usageAlert">
+		<Name>Leak or high usage alert raised</Name>
+	</Event>
+	<Event id="loginFailed">
+		<Name>Login to NWL account failed</Name>
+	</Event>
+</Events>
